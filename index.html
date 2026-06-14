@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MGSA Application Lifecycle Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1B3A5C;--blue:#2E75B6;--purple:#5C3A7A;--teal:#0D6E6E;
+  --white:#ffffff;--text:#1A1A1A;--text2:#595959;--border:#CCCCCC;
+  --bg:#F8F9FA;--bg2:#F2F2F2;
+  --red-f:#F4CCCC;--red-t:#A61C00;
+  --orange-f:#FCE4D6;--orange-t:#C55A11;
+  --amber-f:#FFF3CD;--amber-t:#9C6500;
+  --green-f:#D9EAD3;--green-t:#1E6B3C;
+  --blue-f:#D6E4F0;--blue-t:#1B3A5C;
+  --purple-f:#EDE4F5;--purple-t:#5C3A7A;
+}
+body{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--text);background:#fff;min-height:100vh}
+.page-hdr{background:var(--navy);padding:0;display:flex;flex-direction:column}
+.hdr-top{display:flex;align-items:center;justify-content:space-between;padding:14px 24px 0}
+.hdr-org{font-size:11px;font-weight:700;color:rgba(255,255,255,0.65);letter-spacing:.1em;text-transform:uppercase}
+.hdr-ref{font-size:11px;color:rgba(255,255,255,0.45);letter-spacing:.04em}
+.hdr-main{padding:12px 24px 0}
+.hdr-title{font-size:26px;font-weight:700;color:#fff;letter-spacing:-.3px}
+.hdr-sub{font-size:13px;color:rgba(255,255,255,0.65);margin-top:4px}
+.tab-bar{display:flex;padding:0 24px;gap:0;overflow-x:auto;margin-top:12px}
+.tab{padding:12px 20px;font-size:13px;font-weight:700;cursor:pointer;border:none;background:none;color:rgba(255,255,255,0.55);border-bottom:3px solid transparent;white-space:nowrap;letter-spacing:.02em;transition:color .15s,border-color .15s;font-family:Arial,Helvetica,sans-serif}
+.tab:hover{color:rgba(255,255,255,0.85)}
+.tab.active{color:#fff;border-bottom-color:rgba(255,255,255,0.9)}
+.panel{display:none;padding:24px}
+.panel.active{display:block}
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:20px}
+.mc{background:var(--bg);border:0.5px solid var(--border);border-radius:6px;padding:14px 16px}
+.ml{font-size:11px;color:var(--text2);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.mv{font-size:24px;font-weight:700;color:var(--text)}
+.ms{font-size:11px;color:var(--text2);margin-top:3px}
+.sec-title{font-size:11px;font-weight:700;color:var(--navy);margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:3px;white-space:nowrap;letter-spacing:.02em}
+.b-plan{background:#EEEDFE;color:#3C3489}
+.b-build{background:#D6E4F0;color:#0C447C}
+.b-deploy{background:#D6E4F0;color:#0C447C}
+.b-run{background:var(--green-f);color:var(--green-t)}
+.b-review{background:var(--amber-f);color:var(--amber-t)}
+.b-migrate{background:var(--orange-f);color:var(--orange-t)}
+.b-retire{background:var(--red-f);color:var(--red-t)}
+.b-suspend{background:var(--purple-f);color:var(--purple-t)}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.chart-box{background:var(--bg);border:0.5px solid var(--border);border-radius:6px;padding:14px}
+.chart-wrap{position:relative;width:100%}
+.fbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.fbar select,.fbar input{font-size:13px;padding:7px 10px;border-radius:4px;border:0.5px solid var(--border);background:#fff;color:var(--text);font-family:Arial,Helvetica,sans-serif}
+.fbar input{min-width:200px}
+.tbl-wrap{overflow-x:auto;border:0.5px solid var(--border);border-radius:6px}
+.tbl-wrap.scrollable{max-height:480px;overflow-y:auto}
+.dtbl{width:100%;border-collapse:collapse;font-size:12px}
+.dtbl th{background:var(--navy);color:#fff;padding:9px 10px;font-weight:700;font-size:11px;text-align:left;position:sticky;top:0;z-index:2;white-space:nowrap;letter-spacing:.05em;text-transform:uppercase}
+.dtbl td{padding:8px 10px;border-bottom:0.5px solid var(--border);vertical-align:top}
+.dtbl tr:last-child td{border-bottom:none}
+.dtbl tr:hover td{background:var(--bg2)}
+.phase-card{background:#fff;border:0.5px solid var(--border);border-left:4px solid;border-radius:6px;padding:14px 16px;margin-bottom:10px}
+.phase-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.phase-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.phase-apps{display:flex;flex-wrap:wrap;gap:6px}
+.app-pill{font-size:12px;padding:3px 10px;border-radius:20px;border:0.5px solid var(--border);background:var(--bg);color:var(--text);cursor:default}
+.seg-bar{display:flex;height:28px;border-radius:4px;overflow:hidden;margin-bottom:8px}
+.seg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:default;transition:opacity .15s}
+.leg{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;font-size:12px;color:var(--text2)}
+.li{display:flex;align-items:center;gap:5px}
+.ld{width:12px;height:12px;border-radius:2px;flex-shrink:0;border:0.5px solid rgba(0,0,0,0.1)}
+.age-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.age-label{font-size:12px;color:var(--text2);width:190px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.age-bg{flex:1;height:14px;background:var(--bg2);border-radius:3px;overflow:hidden}
+.age-fill{height:100%;border-radius:3px;transition:width .3s}
+.age-val{font-size:12px;font-weight:700;min-width:44px;text-align:right}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.tl{position:relative;padding-left:28px}
+.tl-line{position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--border)}
+.tl-item{position:relative;margin-bottom:14px}
+.tl-dot{position:absolute;left:-22px;top:3px;width:10px;height:10px;border-radius:50%;border:2px solid}
+.tl-date{font-size:10px;color:var(--text2);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.tl-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
+.tl-desc{font-size:12px;color:var(--text2)}
+.gantt-outer{overflow-x:auto;background:var(--bg);border:0.5px solid var(--border);border-radius:6px;padding:16px}
+.gantt-hdr{display:grid;grid-template-columns:170px 1fr;gap:8px;margin-bottom:6px}
+.gantt-months{display:flex;flex:1}
+.gantt-mo{flex:1;text-align:center;font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase}
+.gantt-row{display:grid;grid-template-columns:170px 1fr;gap:8px;margin-bottom:3px;align-items:center}
+.gantt-name{font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px}
+.gantt-track{position:relative;height:20px;background:var(--bg2);border-radius:3px}
+.gantt-bar{position:absolute;height:100%;border-radius:3px;display:flex;align-items:center;padding:0 6px;font-size:10px;font-weight:700;overflow:hidden;white-space:nowrap}
+.gantt-sec{font-size:10px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.08em;margin:10px 0 5px;padding-bottom:4px;border-bottom:1px solid var(--border);grid-column:1/-1}
+.tooltip-box{position:fixed;background:var(--navy);color:#fff;font-size:12px;padding:7px 12px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:9999;max-width:260px;line-height:1.5;font-family:Arial,Helvetica,sans-serif}
+.stage-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 0;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<div class="tooltip-box" id="tip"></div>
+
+<div class="page-hdr">
+  <div class="hdr-top">
+    <div class="hdr-org">MedRetail Group South Africa</div>
+    <div class="hdr-ref">EA-LC-2025-017 &nbsp;|&nbsp; Q2 FY2025 Annual Review</div>
+  </div>
+  <div class="hdr-main">
+    <div class="hdr-title">Application Lifecycle Dashboard</div>
+    <div class="hdr-sub">Enterprise Application Portfolio &nbsp;&bull;&nbsp; 38 applications &nbsp;&bull;&nbsp; 7 domains &nbsp;&bull;&nbsp; 8 lifecycle stages &nbsp;&bull;&nbsp; FY2025</div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab active" onclick="sw('overview')">Overview</button>
+    <button class="tab" onclick="sw('stages')">Lifecycle stages</button>
+    <button class="tab" onclick="sw('register')">Application register</button>
+    <button class="tab" onclick="sw('timeline')">Migration timeline</button>
+    <button class="tab" onclick="sw('age')">Age &amp; cost</button>
+    <button class="tab" onclick="sw('transitions')">Upcoming transitions</button>
+  </div>
+</div>
+
+<!-- ══ OVERVIEW ══════════════════════════════════════════════════════════════ -->
+<div class="panel active" id="p-overview">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Total applications</div><div class="mv">38</div><div class="ms">7 domains</div></div>
+    <div class="mc"><div class="ml">Operational (run)</div><div class="mv" style="color:var(--green-t)">18</div><div class="ms">Stable production</div></div>
+    <div class="mc"><div class="ml">In transition</div><div class="mv" style="color:var(--blue)">8</div><div class="ms">Build / migrate / deploy</div></div>
+    <div class="mc"><div class="ml">Suspended / review</div><div class="mv" style="color:var(--amber-t)">7</div><div class="ms">Governance action</div></div>
+    <div class="mc"><div class="ml">Retiring FY2025</div><div class="mv" style="color:var(--red-t)">5</div><div class="ms">Decommission plan</div></div>
+    <div class="mc"><div class="ml">Avg application age</div><div class="mv">4.2<span style="font-size:14px;font-weight:400">yr</span></div><div class="ms">Legacy threshold: 8yr</div></div>
+    <div class="mc"><div class="ml">Annual run cost</div><div class="mv">R97M</div><div class="ms">All 38 applications</div></div>
+    <div class="mc"><div class="ml">Decommission saving</div><div class="mv" style="color:var(--green-t)">R8.4M</div><div class="ms">Annual from FY2025</div></div>
+  </div>
+
+  <div class="sec-title">Stage distribution — all 38 applications</div>
+  <div class="seg-bar" id="seg-bar"></div>
+  <div class="leg" id="seg-leg" style="margin-bottom:20px"></div>
+
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="sec-title">Applications by lifecycle stage</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="stageChart" role="img" aria-label="Donut chart showing application count by lifecycle stage"></canvas></div>
+    </div>
+    <div class="chart-box">
+      <div class="sec-title">Applications by domain</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="domChart" role="img" aria-label="Horizontal bar chart of applications by domain"></canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-box">
+    <div class="sec-title">Stage distribution by domain</div>
+    <div class="chart-wrap" style="height:210px"><canvas id="domStageChart" role="img" aria-label="Stacked bar chart of lifecycle stage per domain"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ LIFECYCLE STAGES ══════════════════════════════════════════════════════ -->
+<div class="panel" id="p-stages">
+  <div id="phase-cards"></div>
+</div>
+
+<!-- ══ APPLICATION REGISTER ═════════════════════════════════════════════════ -->
+<div class="panel" id="p-register">
+  <div class="fbar">
+    <input type="text" id="srch" placeholder="Search application..." oninput="renderReg()">
+    <select id="rfDom" onchange="renderReg()"><option value="">All domains</option></select>
+    <select id="rfStage" onchange="renderReg()"><option value="">All stages</option></select>
+    <select id="rfOwner" onchange="renderReg()"><option value="">All owners</option></select>
+  </div>
+  <div class="tbl-wrap scrollable">
+    <table class="dtbl">
+      <thead><tr>
+        <th style="min-width:180px">Application</th>
+        <th style="min-width:130px">Domain</th>
+        <th style="width:90px">Stage</th>
+        <th style="width:55px">Age (yr)</th>
+        <th style="width:80px">Owner</th>
+        <th style="width:80px">Annual cost</th>
+        <th style="width:75px">Health</th>
+        <th>Next milestone</th>
+      </tr></thead>
+      <tbody id="regBody"></tbody>
+    </table>
+  </div>
+  <div style="font-size:12px;color:var(--text2);margin-top:8px" id="regCount"></div>
+</div>
+
+<!-- ══ MIGRATION TIMELINE ════════════════════════════════════════════════════ -->
+<div class="panel" id="p-timeline">
+  <div class="leg">
+    <div class="li"><div class="ld" style="background:#AFA9EC"></div>Planning / build</div>
+    <div class="li"><div class="ld" style="background:#378ADD"></div>Migration / deployment</div>
+    <div class="li"><div class="ld" style="background:#639922"></div>Operational (run)</div>
+    <div class="li"><div class="ld" style="background:#EF9F27"></div>Under review / suspended</div>
+    <div class="li"><div class="ld" style="background:#E24B4A"></div>Retirement / decommission</div>
+  </div>
+  <div class="gantt-outer" id="ganttContainer"></div>
+</div>
+
+<!-- ══ AGE & COST ═════════════════════════════════════════════════════════════ -->
+<div class="panel" id="p-age">
+  <div class="mrow" style="grid-template-columns:repeat(4,1fr)">
+    <div class="mc"><div class="ml">Oldest application</div><div class="mv">16<span style="font-size:14px;font-weight:400">yr</span></div><div class="ms">SAP ERP (legacy)</div></div>
+    <div class="mc"><div class="ml">Applications ≥8yr</div><div class="mv" style="color:var(--red-t)">6</div><div class="ms">Legacy risk threshold</div></div>
+    <div class="mc"><div class="ml">Highest run cost</div><div class="mv">R18.4M</div><div class="ms">SAP ERP (legacy)</div></div>
+    <div class="mc"><div class="ml">Zero-cost (planned)</div><div class="mv" style="color:var(--text2)">4</div><div class="ms">Not yet in production</div></div>
+  </div>
+  <div class="two-col">
+    <div>
+      <div class="sec-title">Application age — top 18 (years)</div>
+      <div id="ageRows"></div>
+    </div>
+    <div>
+      <div class="sec-title">Annual run cost — top 14 (Rm)</div>
+      <div id="costRows"></div>
+    </div>
+  </div>
+  <div style="margin-top:20px">
+    <div class="chart-box">
+      <div class="sec-title">Annual cost vs health score — all production applications</div>
+      <div class="chart-wrap" style="height:250px"><canvas id="scatterChart" role="img" aria-label="Scatter plot of annual run cost vs health score for all 38 applications"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ UPCOMING TRANSITIONS ══════════════════════════════════════════════════ -->
+<div class="panel" id="p-transitions">
+  <div class="mrow" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="mc"><div class="ml">Retiring Q3 FY2025</div><div class="mv" style="color:var(--red-t)">4</div><div class="ms">Decommission in progress</div></div>
+    <div class="mc"><div class="ml">Go-live Q3 2025</div><div class="mv" style="color:var(--green-t)">2</div><div class="ms">eCommerce + clinical</div></div>
+    <div class="mc"><div class="ml">Go-live Q4 2025</div><div class="mv" style="color:var(--blue)">1</div><div class="ms">SAP S/4HANA (cond.)</div></div>
+    <div class="mc"><div class="ml">Reactivation Q4 2025</div><div class="mv" style="color:var(--amber-t)">2</div><div class="ms">Clinical AI (conditional)</div></div>
+    <div class="mc"><div class="ml">Governance pathways</div><div class="mv" style="color:var(--purple-t)">5</div><div class="ms">AI models in pathway</div></div>
+  </div>
+
+  <div style="margin-bottom:20px">
+    <div class="two-col">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--red-t);margin-bottom:12px;text-transform:uppercase;letter-spacing:.06em">Immediate — May / June 2025</div>
+        <div class="tl"><div class="tl-line"></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--red-t);background:var(--red-f)"></div><div class="tl-date">23 May 2025</div><div class="tl-title">Clinical AI technical lock</div><div class="tl-desc">CMIO + CTO confirm access control; reactivation blocked without Board approval</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--red-t);background:var(--red-f)"></div><div class="tl-date">30 May 2025</div><div class="tl-title">HR screening: 847 re-evaluations</div><div class="tl-desc">Full candidate re-evaluation by external HR analytics firm</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--amber-t);background:var(--amber-f)"></div><div class="tl-date">6 June 2025</div><div class="tl-title">Information Officer appointed</div><div class="tl-desc">Circular board resolution — POPIA section 55 — 4 years overdue</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--amber-t);background:var(--amber-f)"></div><div class="tl-date">6 June 2025</div><div class="tl-title">ERP: 23 orphaned accounts disabled</div><div class="tl-desc">Audit finding A-11 closed — CISO authority; single afternoon task</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--amber-t);background:var(--amber-f)"></div><div class="tl-date">30 June 2025</div><div class="tl-title">Loyalty POPIA purge complete</div><div class="tl-desc">Records beyond 3-year threshold purged; audit log filed with Regulator</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--amber-t);background:var(--amber-f)"></div><div class="tl-date">30 June 2025</div><div class="tl-title">Legacy middleware retired</div><div class="tl-desc">Migration to Azure API gateway complete; PMO sign-off</div></div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--orange-t);margin-bottom:12px;text-transform:uppercase;letter-spacing:.06em">Q3 2025 — July to September</div>
+        <div class="tl"><div class="tl-line"></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--red-t);background:var(--red-f)"></div><div class="tl-date">14 July 2025</div><div class="tl-title">Board: all 5 investment decisions</div><div class="tl-desc">ERP option, cyber R18M, AI R22M, DevSecOps R8M, AI governance</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--amber-t);background:var(--amber-f)"></div><div class="tl-date">31 July 2025</div><div class="tl-title">Legacy file servers retired</div><div class="tl-desc">Q3 decommission plan complete; data migrated to cloud</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--blue);background:var(--blue-f)"></div><div class="tl-date">1 August 2025</div><div class="tl-title">AI Ethics Panel constituted</div><div class="tl-desc">First formal session 15 August; model register ratified</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--amber-t);background:var(--amber-f)"></div><div class="tl-date">31 August 2025</div><div class="tl-title">50 EOS POS stores replaced</div><div class="tl-desc">Ransomware risk R11 reducing from Critical to High</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--green-t);background:var(--green-f)"></div><div class="tl-date">30 September 2025</div><div class="tl-title">eCommerce platform go-live</div><div class="tl-desc">Build → Run: full loyalty integration and contactless payments live</div></div>
+          <div class="tl-item"><div class="tl-dot" style="border-color:var(--blue);background:var(--blue-f)"></div><div class="tl-date">Q4 2025</div><div class="tl-title">SAP S/4HANA go-live (conditional)</div><div class="tl-desc">Migrate → Run: legacy ERP retired; 42 dependencies migrated</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title" style="margin-top:8px">Full transition register</div>
+  <div class="tbl-wrap">
+    <table class="dtbl">
+      <thead><tr>
+        <th style="min-width:180px">Application</th>
+        <th style="width:100px">Current stage</th>
+        <th style="width:100px">Target stage</th>
+        <th style="width:110px">Transition date</th>
+        <th style="width:100px">Owner</th>
+        <th>Condition / blocker</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="font-weight:700">SAP ERP (legacy)</td><td><span class="badge b-run">Run</span></td><td><span class="badge b-retire">Retire</span></td><td>Q4 2025</td><td>CTO</td><td>Contingent on S/4HANA go-live health check positive 15 July</td></tr>
+        <tr><td style="font-weight:700">SAP S/4HANA</td><td><span class="badge b-migrate">Migrate</span></td><td><span class="badge b-run">Run</span></td><td>Q4 2025 (cond.)</td><td>CTO</td><td>Independent health check 15 July must confirm credible Q4 plan</td></tr>
+        <tr><td style="font-weight:700">eCommerce platform</td><td><span class="badge b-build">Build</span></td><td><span class="badge b-run">Run</span></td><td>Sep 2025</td><td>CDO</td><td>Loyalty-AI integration sprint R1.8M within contingency; complete</td></tr>
+        <tr><td style="font-weight:700">Clinical triage AI</td><td><span class="badge b-suspend">Suspended</span></td><td><span class="badge b-run">Run</span></td><td>Q4 2025 (cond.)</td><td>CMIO / CDO</td><td>Full Tier 1 pathway + Board written approval; CDO/CMIO joint cert.</td></tr>
+        <tr><td style="font-weight:700">GenAI patient FAQ chatbot</td><td><span class="badge b-suspend">Suspended</span></td><td><span class="badge b-run">Run</span></td><td>Q4 2025 (cond.)</td><td>CMIO / CDO</td><td>Same conditions as clinical triage AI; joint CDO/CMIO cert. required</td></tr>
+        <tr><td style="font-weight:700">HR candidate screening</td><td><span class="badge b-suspend">Suspended</span></td><td><span class="badge b-review">Review</span></td><td>Aug 2025</td><td>CHRO</td><td>Ethics Panel decision on retraining vs replacement options</td></tr>
+        <tr><td style="font-weight:700">Cloud migration Waves 4–5</td><td><span class="badge b-migrate">Migrate</span></td><td><span class="badge b-run">Run</span></td><td>Sep 2025</td><td>VP Infra</td><td>eCommerce, loyalty, AI analytics workloads; VP Infra hard commitment</td></tr>
+        <tr><td style="font-weight:700">Cloud migration Wave 3</td><td><span class="badge b-review">Review</span></td><td><span class="badge b-migrate">Migrate</span></td><td>Nov–Dec 2025</td><td>VP Infra</td><td>ERP decision determines architecture path — two plans required by Jul</td></tr>
+        <tr><td style="font-weight:700">POS — 110 EOS stores</td><td><span class="badge b-run">Run</span></td><td><span class="badge b-migrate">Migrate</span></td><td>Aug–Oct 2025</td><td>VP Retail</td><td>Ingenico supply signed 30 June; resequencing VP Retail authority</td></tr>
+        <tr><td style="font-weight:700">Model monitoring platform</td><td><span class="badge b-plan">Plan</span></td><td><span class="badge b-deploy">Deploy</span></td><td>Oct 2025</td><td>CDO</td><td>RFP August; vendor selection September; Board R1M+ authority required</td></tr>
+        <tr><td style="font-weight:700">Legacy file servers</td><td><span class="badge b-retire">Retire</span></td><td style="color:var(--text2)">—</td><td>Q3 2025</td><td>VP Infra</td><td>Data migration to cloud underway; PMO tracking decommission</td></tr>
+        <tr><td style="font-weight:700">Legacy reporting server</td><td><span class="badge b-retire">Retire</span></td><td style="color:var(--text2)">—</td><td>Q3 2025</td><td>VP Infra</td><td>Replaced by cloud reporting module; retirement on schedule</td></tr>
+        <tr><td style="font-weight:700">Legacy middleware</td><td><span class="badge b-retire">Retire</span></td><td style="color:var(--text2)">—</td><td>Q3 2025</td><td>VP Infra</td><td>Migration to Azure API gateway complete; final decommission pending</td></tr>
+        <tr><td style="font-weight:700">Legacy network mgmt tool</td><td><span class="badge b-retire">Retire</span></td><td style="color:var(--text2)">—</td><td>Q4 2025</td><td>VP Infra</td><td>Replacement tool procurement initiated; 23 stores at risk until complete</td></tr>
+        <tr><td style="font-weight:700">Promotions & markdown tool</td><td><span class="badge b-run">Run</span></td><td><span class="badge b-retire">Retire</span></td><td>FY2026</td><td>VP Retail</td><td>Replacement planned FY2026; adequate performance until then</td></tr>
+        <tr><td style="font-weight:700">Warehouse anomaly detector</td><td><span class="badge b-review">Review</span></td><td><span class="badge b-run">Run</span></td><td>Oct 2025</td><td>CDO / VP Ops</td><td>Tier 3 governance pathway must complete first; model owner appointed</td></tr>
+        <tr><td style="font-weight:700">GenAI marketing generator</td><td><span class="badge b-review">Review</span></td><td><span class="badge b-run">Run</span></td><td>Sep 2025</td><td>CDO / CMO</td><td>Tier 2 governance pathway complete; human review workflow operational</td></tr>
+        <tr><td style="font-weight:700">Clinical systems integration</td><td><span class="badge b-build">Build</span></td><td><span class="badge b-run">Run</span></td><td>Q1 2026</td><td>CMIO</td><td>Phase 1: 120 facilities HL7 FHIR by Q4. Phase 2 deferred pending governance</td></tr>
+        <tr><td style="font-weight:700">DevSecOps pipeline</td><td><span class="badge b-build">Build</span></td><td><span class="badge b-run">Run</span></td><td>Q4 2025</td><td>VP Eng</td><td>SAST to 85% Q4; CI/CD to eCommerce August; R8M injection approved July</td></tr>
+        <tr><td style="font-weight:700">AI governance programme</td><td><span class="badge b-build">Build</span></td><td><span class="badge b-run">Run</span></td><td>Q1 2026</td><td>CDO</td><td>Ethics Panel Aug; bias testing Oct; audit Dec; Board confirms Level 4 Q1 2026</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const NAVY='#1B3A5C';
+const STAGE_CFG={
+  'Run':       {color:'#97C459',text:'#173404',cls:'b-run',label:'Operational (run)'},
+  'Build':     {color:'#85B7EB',text:'#0C447C',cls:'b-build',label:'Build / develop'},
+  'Migrate':   {color:'#FAC775',text:'#633806',cls:'b-migrate',label:'In migration'},
+  'Deploy':    {color:'#378ADD',text:'#042C53',cls:'b-deploy',label:'Deploying'},
+  'Plan':      {color:'#AFA9EC',text:'#3C3489',cls:'b-plan',label:'Planning'},
+  'Review':    {color:'#EF9F27',text:'#412402',cls:'b-review',label:'Under review'},
+  'Suspended': {color:'#F5C4B3',text:'#712B13',cls:'b-suspend',label:'Suspended'},
+  'Retire':    {color:'#F09595',text:'#791F1F',cls:'b-retire',label:'Retiring / decommission'},
+};
+
+const APPS=[
+  {name:'Clinical triage AI',domain:'Pharmacy & clinical',stage:'Suspended',age:1,cost:0.8,owner:'CMIO/CDO',health:52,milestone:'Technical lock 23 May; reactivation Q4 2025'},
+  {name:'GenAI patient FAQ chatbot',domain:'Pharmacy & clinical',stage:'Suspended',age:1,cost:0.2,owner:'CMIO/CDO',health:0,milestone:'Same pathway as clinical triage AI'},
+  {name:'MEDITECH clinical mgmt',domain:'Pharmacy & clinical',stage:'Run',age:6,cost:4.2,owner:'CMIO',health:76,milestone:'HL7 FHIR 80 facilities Sep 2025'},
+  {name:'Rx recommendation engine v2',domain:'Pharmacy & clinical',stage:'Run',age:2,cost:1.1,owner:'CDO',health:84,milestone:'Supply chain integration Aug 2025'},
+  {name:'Patient portal',domain:'Pharmacy & clinical',stage:'Run',age:4,cost:1.8,owner:'CMIO',health:74,milestone:'HL7 integration Phase 1 ongoing'},
+  {name:'Clinical systems integration',domain:'Pharmacy & clinical',stage:'Build',age:2,cost:4.7,owner:'CMIO',health:62,milestone:'80 facilities HL7 by Sep; Phase 2 held'},
+  {name:'SAP ERP (legacy R/3)',domain:'Corporate & ERP',stage:'Run',age:16,cost:18.4,owner:'CTO',health:42,milestone:'Retire on S/4HANA go-live Q4 2025'},
+  {name:'SAP S/4HANA',domain:'Corporate & ERP',stage:'Migrate',age:2,cost:14.0,owner:'CTO',health:55,milestone:'Health check 15 Jul; go-live Q4 2025'},
+  {name:'SAP SuccessFactors',domain:'Corporate & ERP',stage:'Run',age:5,cost:3.8,owner:'CHRO',health:64,milestone:'Payroll root cause + POPIA rights Aug'},
+  {name:'SAP Financial Consolidation',domain:'Corporate & ERP',stage:'Run',age:8,cost:2.6,owner:'CFO',health:62,milestone:'Performance resolves with ERP fix'},
+  {name:'POS NCR Voyix (540 stores)',domain:'Retail & commerce',stage:'Run',age:4,cost:9.2,owner:'VP Retail',health:68,milestone:'60% completion target Dec 2025'},
+  {name:'eCommerce platform',domain:'Retail & commerce',stage:'Build',age:2,cost:4.8,owner:'CDO',health:88,milestone:'Go-live Sep 2025'},
+  {name:'Loyalty platform',domain:'Retail & commerce',stage:'Run',age:3,cost:3.4,owner:'CDO',health:89,milestone:'POPIA retention purge Jul 2025'},
+  {name:'Promotions & markdown tool',domain:'Retail & commerce',stage:'Run',age:7,cost:1.2,owner:'VP Retail',health:63,milestone:'FY2026 replacement planned'},
+  {name:'AI analytics platform',domain:'AI & analytics',stage:'Run',age:2,cost:6.8,owner:'CDO',health:82,milestone:'Ethics Panel governs; acceleration Aug'},
+  {name:'HR candidate screening',domain:'AI & analytics',stage:'Suspended',age:1,cost:0.4,owner:'CHRO',health:0,milestone:'847 re-evaluations; Ethics Panel Aug'},
+  {name:'GenAI marketing generator',domain:'AI & analytics',stage:'Review',age:1,cost:0.3,owner:'CDO/CMO',health:0,milestone:'Human review workflow 30 May'},
+  {name:'Fraud detection (eCommerce)',domain:'AI & analytics',stage:'Run',age:2,cost:0.9,owner:'CDO',health:86,milestone:'Quarterly bias review Jun 2025'},
+  {name:'Customer churn predictor',domain:'AI & analytics',stage:'Run',age:2,cost:0.7,owner:'CDO',health:83,milestone:'Bi-annual bias review Sep 2025'},
+  {name:'Loyalty personalisation engine',domain:'AI & analytics',stage:'Run',age:2,cost:1.1,owner:'CDO',health:85,milestone:'Bias testing cohort Aug 2025'},
+  {name:'Pricing elasticity model',domain:'AI & analytics',stage:'Run',age:2,cost:0.6,owner:'CDO',health:72,milestone:'Bias testing cohort Aug 2025'},
+  {name:'Model monitoring platform',domain:'AI & analytics',stage:'Plan',age:0,cost:0,owner:'CDO',health:0,milestone:'RFP Aug; vendor selection Sep; deploy Oct'},
+  {name:'Azure cloud estate',domain:'Cloud & infrastructure',stage:'Migrate',age:3,cost:11.2,owner:'VP Infra',health:78,milestone:'Waves 4–5 complete Sep 2025'},
+  {name:'DC-3 WMS platform',domain:'Cloud & infrastructure',stage:'Run',age:5,cost:2.1,owner:'VP Infra',health:55,milestone:'RCA + DR test plan within 14 days'},
+  {name:'DC-1 & DC-2 WMS',domain:'Cloud & infrastructure',stage:'Run',age:5,cost:2.6,owner:'VP Ops',health:76,milestone:'Operating within SLA; stable'},
+  {name:'API gateway (Azure APIM)',domain:'Cloud & infrastructure',stage:'Run',age:3,cost:1.4,owner:'VP Eng',health:68,milestone:'Rate limiting deployed 30 Jun 2025'},
+  {name:'DevSecOps pipeline',domain:'Cloud & infrastructure',stage:'Build',age:2,cost:4.2,owner:'VP Eng',health:70,milestone:'SAST 85%; CI/CD to eComm Aug'},
+  {name:'Legacy network mgmt tool',domain:'Cloud & infrastructure',stage:'Retire',age:9,cost:0.8,owner:'VP Infra',health:58,milestone:'Retire Q4 2025; replacement procured'},
+  {name:'Supply chain demand forecast',domain:'Supply & logistics',stage:'Run',age:1,cost:1.4,owner:'CDO',health:80,milestone:'Full DC deployment Sep 2025'},
+  {name:'Warehouse anomaly detector',domain:'Supply & logistics',stage:'Review',age:1,cost:0.2,owner:'CDO/VP Ops',health:0,milestone:'Tier 3 governance pathway Oct 2025'},
+  {name:'Inventory replenishment AI',domain:'Supply & logistics',stage:'Run',age:2,cost:0.8,owner:'CDO',health:79,milestone:'Annual Tier 3 review Q3 2025'},
+  {name:'Warehouse OMS',domain:'Supply & logistics',stage:'Run',age:6,cost:2.2,owner:'VP Ops',health:74,milestone:'DC-3 resolved; stable for DC-1/2'},
+  {name:'Support ops ticket classifier',domain:'HR & support ops',stage:'Run',age:2,cost:0.6,owner:'VP Ops',health:78,milestone:'FCR target 85% Q3 2025'},
+  {name:'Store staff scheduling',domain:'HR & support ops',stage:'Run',age:3,cost:0.4,owner:'CHRO',health:79,milestone:'Tier 4 annual review May 2025'},
+  {name:'HR recruitment system',domain:'HR & support ops',stage:'Run',age:4,cost:1.6,owner:'CHRO',health:68,milestone:'Structured manual shortlisting now'},
+  {name:'Legacy file servers',domain:'HR & support ops',stage:'Retire',age:12,cost:0.9,owner:'VP Infra',health:35,milestone:'Decommission Q3 2025 — PMO tracking'},
+  {name:'Legacy reporting server',domain:'HR & support ops',stage:'Retire',age:11,cost:0.7,owner:'VP Infra',health:32,milestone:'Decommission Q3 2025 — replaced'},
+  {name:'Legacy middleware',domain:'HR & support ops',stage:'Retire',age:10,cost:0.5,owner:'VP Infra',health:38,milestone:'Decommission Q3 2025 — Azure APIM'},
+];
+
+const TIP=document.getElementById('tip');
+function showTip(e,msg){TIP.textContent=msg;TIP.style.opacity=1;TIP.style.left=(e.clientX+14)+'px';TIP.style.top=(e.clientY-8)+'px'}
+function hideTip(){TIP.style.opacity=0}
+
+function sw(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('p-'+id).classList.add('active');
+  const ids=['overview','stages','register','timeline','age','transitions'];
+  document.querySelectorAll('.tab')[ids.indexOf(id)].classList.add('active');
+}
+
+// Stage counts
+const stageCounts={};
+APPS.forEach(a=>{stageCounts[a.stage]=(stageCounts[a.stage]||0)+1});
+const seg=document.getElementById('seg-bar');
+const sleg=document.getElementById('seg-leg');
+Object.entries(stageCounts).forEach(([s,c])=>{
+  const cfg=STAGE_CFG[s]||{color:'#ccc',text:'#333',label:s};
+  const pct=Math.round(c/APPS.length*100);
+  const d=document.createElement('div');
+  d.className='seg';
+  d.style.cssText=`width:${pct}%;background:${cfg.color};color:${cfg.text}`;
+  d.title=`${cfg.label}: ${c}`;
+  if(pct>6) d.textContent=c;
+  seg.appendChild(d);
+  sleg.innerHTML+=`<div class="li"><div class="ld" style="background:${cfg.color}"></div><span>${cfg.label} (${c})</span></div>`;
+});
+
+// Charts
+new Chart(document.getElementById('stageChart'),{
+  type:'doughnut',
+  data:{labels:Object.keys(stageCounts).map(s=>(STAGE_CFG[s]||{label:s}).label),datasets:[{data:Object.values(stageCounts),backgroundColor:Object.keys(stageCounts).map(s=>(STAGE_CFG[s]||{color:'#ccc'}).color),borderWidth:1,borderColor:'#fff'}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
+});
+const domCounts={};APPS.forEach(a=>{domCounts[a.domain]=(domCounts[a.domain]||0)+1});
+const domColors={'Pharmacy & clinical':'#AFA9EC','Corporate & ERP':'#378ADD','Retail & commerce':'#97C459','AI & analytics':'#1D9E75','Cloud & infrastructure':'#EF9F27','Supply & logistics':'#D85A30','HR & support ops':'#D4537E'};
+const dLbls=Object.keys(domCounts);
+new Chart(document.getElementById('domChart'),{
+  type:'bar',
+  data:{labels:dLbls,datasets:[{data:Object.values(domCounts),backgroundColor:dLbls.map(d=>domColors[d]||NAVY),borderWidth:0}]},
+  options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11}}},y:{grid:{display:false},ticks:{color:'#595959',font:{size:10}}}}}
+});
+const domStageData={};
+APPS.forEach(a=>{if(!domStageData[a.domain])domStageData[a.domain]={};domStageData[a.domain][a.stage]=(domStageData[a.domain][a.stage]||0)+1;});
+const stageList=Object.keys(STAGE_CFG);
+new Chart(document.getElementById('domStageChart'),{
+  type:'bar',
+  data:{labels:dLbls.map(d=>d.split(' ')[0]),datasets:stageList.map(s=>({label:s,data:dLbls.map(d=>domStageData[d]?.[s]||0),backgroundColor:(STAGE_CFG[s]||{color:'#ccc'}).color,borderWidth:0}))},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#595959',font:{size:11}}},y:{stacked:true,grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11}}}}}
+});
+
+// Phase cards
+const phaseGroups={};
+APPS.forEach(a=>{if(!phaseGroups[a.stage])phaseGroups[a.stage]=[];phaseGroups[a.stage].push(a);});
+const pc=document.getElementById('phase-cards');
+const PHASE_ORDER=['Run','Build','Migrate','Deploy','Plan','Review','Suspended','Retire'];
+PHASE_ORDER.forEach(stage=>{
+  if(!phaseGroups[stage]) return;
+  const cfg=STAGE_CFG[stage]||{color:'#ccc',text:'#333',cls:'',label:stage};
+  const apps=phaseGroups[stage];
+  const div=document.createElement('div');
+  div.className='phase-card';
+  div.style.borderLeftColor=cfg.color;
+  div.innerHTML=`<div class="phase-hdr"><div><div class="stage-label" style="color:${cfg.text}">${cfg.label}</div><div style="font-size:12px;color:var(--text2)">${apps.length} application${apps.length!==1?'s':''}</div></div></div><div class="phase-apps">${apps.map(a=>`<span class="app-pill" title="${a.milestone}">${a.name}</span>`).join('')}</div>`;
+  pc.appendChild(div);
+});
+
+// Register
+const allDoms=[...new Set(APPS.map(a=>a.domain))].sort();
+const allStages=[...new Set(APPS.map(a=>a.stage))].sort();
+const allOwners=[...new Set(APPS.map(a=>a.owner))].sort();
+const rfD=document.getElementById('rfDom'),rfS=document.getElementById('rfStage'),rfO=document.getElementById('rfOwner');
+allDoms.forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=d;rfD.appendChild(o);});
+allStages.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;rfS.appendChild(o);});
+allOwners.forEach(w=>{const o=document.createElement('option');o.value=w;o.textContent=w;rfO.appendChild(o);});
+
+function renderReg(){
+  const q=(document.getElementById('srch').value||'').toLowerCase();
+  const fd=rfD.value,fs=rfS.value,fo=rfO.value;
+  const filtered=APPS.filter(a=>
+    (!q||a.name.toLowerCase().includes(q)||a.domain.toLowerCase().includes(q))&&
+    (!fd||a.domain===fd)&&(!fs||a.stage===fs)&&(!fo||a.owner===fo));
+  const cfg=s=>STAGE_CFG[s]||{cls:'b-plan',label:s};
+  document.getElementById('regBody').innerHTML=filtered.map(a=>`
+    <tr>
+      <td style="font-weight:700">${a.name}</td>
+      <td style="color:var(--text2);font-size:12px">${a.domain}</td>
+      <td><span class="badge ${cfg(a.stage).cls}">${a.stage}</span></td>
+      <td style="text-align:center;font-weight:700">${a.age}</td>
+      <td style="font-size:12px">${a.owner}</td>
+      <td style="text-align:right;font-size:12px;font-weight:700">${a.cost>0?'R'+a.cost+'M':'—'}</td>
+      <td style="text-align:center;font-weight:700;color:${a.health>=80?'var(--green-t)':a.health>=65?'#27500A':a.health>=50?'var(--amber-t)':a.health>0?'var(--red-t)':'var(--text2)'}">${a.health||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${a.milestone}</td>
+    </tr>`).join('');
+  document.getElementById('regCount').textContent=filtered.length+' of '+APPS.length+' applications shown';
+}
+renderReg();
+
+// Gantt
+const MONTHS=['May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb'];
+const W_PCT=100/MONTHS.length;
+const GANTT_SECTIONS=[
+  {title:'ERP & core systems',rows:[
+    {name:'SAP ERP (legacy)',start:0,end:5,col:'#97C459',label:'Run → Retire Q4'},
+    {name:'SAP S/4HANA',start:0,end:5,col:'#FAC775',label:'Migration → Go-live Q4'},
+    {name:'SAP SuccessFactors',start:0,end:9,col:'#97C459',label:'Run — POPIA fix Aug'},
+  ]},
+  {title:'Retail & commerce',rows:[
+    {name:'POS refresh (110 EOS)',start:1,end:5,col:'#FAC775',label:'Resequence → 50 stores Aug'},
+    {name:'eCommerce platform',start:0,end:4,col:'#85B7EB',label:'Build → Go-live Sep'},
+    {name:'Loyalty platform',start:0,end:2,col:'#EF9F27',label:'POPIA fix Jul → Run'},
+  ]},
+  {title:'Cloud & infrastructure',rows:[
+    {name:'Cloud Waves 4–5',start:0,end:4,col:'#FAC775',label:'Migrate → Run Sep'},
+    {name:'Cloud Wave 3',start:2,end:7,col:'#EF9F27',label:'Held → Migrate Nov'},
+    {name:'DevSecOps pipeline',start:0,end:4,col:'#85B7EB',label:'Build → SAST 85% Sep'},
+    {name:'Legacy servers (3)',start:0,end:2,col:'#E24B4A',label:'Retire Q3'},
+    {name:'Network mgmt tool',start:0,end:5,col:'#E24B4A',label:'Retire Q4'},
+  ]},
+  {title:'AI governance',rows:[
+    {name:'Clinical triage AI',start:0,end:5,col:'#F5C4B3',label:'Suspended → Assess Q4'},
+    {name:'HR screening model',start:0,end:3,col:'#F5C4B3',label:'Suspended → Ethics Panel Aug'},
+    {name:'GenAI mktg generator',start:0,end:4,col:'#EF9F27',label:'Review → Govern Sep'},
+    {name:'AI governance programme',start:0,end:8,col:'#AFA9EC',label:'Build → Level 4 Q1 2026'},
+    {name:'Model monitoring platf.',start:3,end:5,col:'#AFA9EC',label:'RFP Aug → Deploy Oct'},
+  ]},
+  {title:'Supply & HR',rows:[
+    {name:'Supply chain forecast',start:0,end:4,col:'#97C459',label:'Run → Full DC deploy Sep'},
+    {name:'Warehouse anomaly det.',start:0,end:5,col:'#EF9F27',label:'Review → Governed Oct'},
+    {name:'Clinical integration',start:0,end:8,col:'#85B7EB',label:'Build Ph.1 → Ph.2 defer'},
+  ]},
+];
+const gc=document.getElementById('ganttContainer');
+let gHtml=`<div style="display:grid;grid-template-columns:170px 1fr;gap:8px;margin-bottom:10px"><div style="font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em">Application</div><div class="gantt-months">${MONTHS.map(m=>`<div class="gantt-mo">${m}</div>`).join('')}</div></div>`;
+GANTT_SECTIONS.forEach(sec=>{
+  gHtml+=`<div style="display:grid;grid-template-columns:170px 1fr;gap:8px"><div class="gantt-sec" style="padding-left:0">${sec.title}</div><div class="gantt-sec"></div></div>`;
+  sec.rows.forEach(row=>{
+    gHtml+=`<div class="gantt-row"><div class="gantt-name" title="${row.name}">${row.name}</div><div class="gantt-track"><div class="gantt-bar" style="left:${row.start*W_PCT}%;width:${(row.end-row.start)*W_PCT}%;background:${row.col};color:${row.end-row.start>2?'#222':'transparent'}">${row.label}</div></div></div>`;
+  });
+  gHtml+='<div style="height:6px"></div>';
+});
+gc.innerHTML=gHtml;
+
+// Age & cost bars
+const ageRows=document.getElementById('ageRows');
+const maxAge=Math.max(...APPS.map(a=>a.age));
+[...APPS].sort((a,b)=>b.age-a.age).slice(0,18).forEach(a=>{
+  const pct=Math.round(a.age/maxAge*100);
+  const col=a.age>=12?'#E24B4A':a.age>=8?'#EF9F27':a.age>=5?'#2E75B6':'#1B3A5C';
+  ageRows.innerHTML+=`<div class="age-row"><div class="age-label" title="${a.name}">${a.name}</div><div class="age-bg"><div class="age-fill" style="width:${pct}%;background:${col}"></div></div><div class="age-val" style="color:${col}">${a.age}yr</div></div>`;
+});
+const costRows=document.getElementById('costRows');
+const maxCost=Math.max(...APPS.map(a=>a.cost));
+[...APPS].filter(a=>a.cost>0).sort((a,b)=>b.cost-a.cost).slice(0,14).forEach(a=>{
+  const pct=Math.round(a.cost/maxCost*100);
+  const col=a.cost>=10?'#E24B4A':a.cost>=5?'#EF9F27':'#1B3A5C';
+  costRows.innerHTML+=`<div class="age-row"><div class="age-label" title="${a.name}">${a.name}</div><div class="age-bg"><div class="age-fill" style="width:${pct}%;background:${col}"></div></div><div class="age-val" style="color:${col}">R${a.cost}M</div></div>`;
+});
+
+// Scatter
+const stageColMap={'Run':'#639922','Migrate':'#EF9F27','Build':'#378ADD','Review':'#D85A30','Suspended':'#E24B4A','Plan':NAVY,'Retire':'#888'};
+const scData=APPS.filter(a=>a.health>0&&a.cost>0).map(a=>({x:a.health,y:a.cost,label:a.name,col:stageColMap[a.stage]||NAVY}));
+new Chart(document.getElementById('scatterChart'),{
+  type:'scatter',
+  data:{datasets:[{data:scData,backgroundColor:scData.map(d=>d.col),pointRadius:5,pointHoverRadius:7}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw.label}: health ${ctx.raw.x}/100, cost R${ctx.raw.y}M`}}},scales:{x:{min:0,max:100,title:{display:true,text:'Health score',color:'#595959',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11}}},y:{min:0,title:{display:true,text:'Annual cost (Rm)',color:'#595959',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11},callback:v=>'R'+v+'M'}}}}
+});
+</script>
+</body>
+</html>
